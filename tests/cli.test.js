@@ -74,3 +74,40 @@ test('CLI demo uses live specimens and distinguishes established and unavailable
   assert.equal(invoke('sea', 'x').status, 1);
   assert.match(invoke('--help').stdout, /declare ARCHIVE/);
 });
+
+test('the released CLI replays an archived fragment against both benign builds', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'strain-replay-'));
+  t.after(() => rmSync(directory, { force: true, recursive: true }));
+  const plan = join(directory, 'plan.json');
+  const bundle = join(directory, 'bundle');
+  const archive = join(directory, 'evidence.sqlite');
+  writeFileSync(plan, JSON.stringify(laboratoryPlan()));
+  const recording = command('record', 'candidate', plan, bundle, '6');
+  const binary = join(bundle, recording.program);
+  command('declare', archive, recording.captureId, binary, join(bundle, recording.plan));
+  const pages = readdirSync(bundle).filter(name => name.endsWith('.spg')).sort();
+  // Drop the first page so the fragment starts with an undetermined hold bit.
+  for (const page of pages.slice(1)) {
+    command('ingest', archive, join(bundle, page));
+  }
+  command('seal', archive, recording.captureId, String(recording.lastSequence));
+
+  const review = command('replay', archive, recording.captureId);
+  assert.equal(review.captureId, recording.captureId);
+  assert.equal(review.specimen, 'candidate');
+  assert.equal(review.budgetMs, 2000);
+  assert.equal(review.execution.versions.length, 2);
+  assert.equal(review.execution.evaluateCalls, 28);
+  assert.match(review.execution.resultsSha256, /^[a-f0-9]{64}$/);
+  assert.equal(review.execution.exhausted, false);
+  assert.equal(review.segments.length, 1);
+  assert.equal(review.segments[0].fromCycle, 1);
+  assert.equal(review.segments[0].startBasis, 'open');
+  assert.deepEqual(review.unevidenced, [{ fromCycle: 0, toCycle: 0 }]);
+  assert.deepEqual(review.pending, []);
+  assert.equal(review.deviations.some(deviation => deviation.key === 'ramp'), true);
+
+  const failed = invoke('replay', archive, '00');
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /capture ID/);
+});

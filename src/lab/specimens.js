@@ -104,6 +104,11 @@ export function specimen(name) {
   return builder(configurations.get(name));
 }
 
+export function specimenBias(name) {
+  enforce(configurations.has(name), 'unknown laboratory specimen ' + name);
+  return configurations.get(name).bias;
+}
+
 export function laboratoryPlan() {
   return {
     trial: 'inspection-bench',

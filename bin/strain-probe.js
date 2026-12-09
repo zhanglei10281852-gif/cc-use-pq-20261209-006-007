@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { compareSnapshots } from '../src/analysis/compare.js';
 import { reconstruct } from '../src/analysis/reconstruct.js';
+import { replayFragment } from '../src/analysis/replay.js';
 import { inspectWasm } from '../src/artifact/catalog.js';
 import { verifyHandoff, writeHandoff } from '../src/capture/handoff.js';
 import { EvidenceLedger } from '../src/capture/ledger.js';
@@ -61,6 +62,10 @@ const commands = {
     args: 'ARCHIVE REFERENCE_ID CANDIDATE_ID',
     run: (db, reference, candidate) =>
       withLedger(db, false, ledger => compareSnapshots(...ledger.snapshots([reference, candidate]))),
+  },
+  replay: {
+    args: 'ARCHIVE CAPTURE_ID',
+    run: (db, id) => withLedger(db, false, ledger => replayFragment(ledger.snapshot(id))),
   },
   evidence: {
     args: 'ARCHIVE CAPTURE_ID SEQUENCE',
